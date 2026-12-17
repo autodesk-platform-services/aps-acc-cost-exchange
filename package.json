@@ -15,5 +15,10 @@
     "forge-apis": "^0.9.9",
     "request": "^2.88.2",
     "socket.io": "^4.7.2"
+  },
+  "overrides": {
+    "request": {
+      "form-data": "^2.5.4"
+    }
   }
 }
