@@ -17,82 +17,51 @@
 /////////////////////////////////////////////////////////////////////
 'use strict';   
 
-const request = require("request");
-
 ///////////////////////////////////////////////////////////////////////
 /// Call the Rest API
 ///////////////////////////////////////////////////////////////////////
-function apiClientCallAsync( requestMethod, url,  access_token, body=null ){
-    return new Promise(function (resolve, reject) {
+async function apiClientCallAsync( requestMethod, url,  access_token, body=null ){
+    const method = requestMethod.toUpperCase();
+    if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(method)) {
+        throw {
+            statusCode: 400,
+            statusMessage: 'request method is not supported'
+        };
+    }
 
-        var options = null;
-        switch (requestMethod.toLowerCase()) {
-            case 'get':
-                options = {
-                    method: requestMethod,
-                    url: url,
-                    headers: {
-                        Authorization: 'Bearer ' + access_token,
-                        'Content-Type': 'application/json'
-                    }
-                };
-                break;
-            case 'post':
-            case 'patch':
-                options = {
-                    method: requestMethod,
-                    url: url,
-                    headers: {
-                        Authorization: 'Bearer ' + access_token,
-                        'Content-Type': 'application/json'
-                    },
-                    body: body,
-                    json: true
-                };
-                break;
-            case 'delete':
-                options = {
-                    method: requestMethod,
-                    url: url,
-                    headers: {
-                        Authorization: 'Bearer ' + access_token,
-                        'Content-Type': 'application/json'
-                    },
-                };
-                break;
-            default:
-                reject({
-                    statusCode: 400,
-                    statusMessage: 'request method is not supported'
-                });
-                break;
+    const options = {
+        method: method,
+        headers: {
+            Authorization: 'Bearer ' + access_token,
+            'Content-Type': 'application/json'
         }
-        request(options, function (error, response, body) {
-            if (error) {
-                reject(error);
-            } else {
-                let resp;
-                try {
-                    resp = JSON.parse(body)
-                } catch (e) {
-                    resp = body
-                }
-                if (response.statusCode >= 400) {
-                    console.log('error code: ' + response.statusCode + ' response message: ' + response.statusMessage);
-                    reject({
-                        statusCode: response.statusCode,
-                        statusMessage: response.statusMessage
-                    });
-                } else {
-                    resolve({
-                        statusCode: response.statusCode,
-                        headers: response.headers,
-                        body: resp
-                    });
-                }
-            }
-        });
-    });    
+    };
+    if (method === 'POST' || method === 'PATCH') {
+        options.headers.Accept = 'application/json';
+        options.body = JSON.stringify(body);
+    }
+
+    const response = await fetch(url, options);
+    const text = await response.text();
+    if (response.status >= 400) {
+        console.log('error code: ' + response.status + ' response message: ' + response.statusText);
+        throw {
+            statusCode: response.status,
+            statusMessage: response.statusText
+        };
+    }
+
+    let resp;
+    try {
+        resp = JSON.parse(text);
+    } catch (e) {
+        resp = text;
+    }
+    return {
+        statusCode: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: resp
+    };
 }
 
 module.exports = 
